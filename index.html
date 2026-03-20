@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sport Car — Control de Etapas</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f0;color:#1a1a1a;min-height:100vh}
+.app{max-width:520px;margin:0 auto;padding:1rem}
+.header{display:flex;align-items:center;gap:10px;margin-bottom:1.5rem;padding:1rem;background:#fff;border-radius:12px;border:0.5px solid #e0ddd6}
+.logo{width:36px;height:36px;background:#1a1a1a;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#639922;margin-left:auto;flex-shrink:0}
+.sync-dot.syncing{background:#BA7517;animation:pulse .8s ease-in-out infinite}
+.sync-dot.error{background:#E24B4A}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:1.5rem}
+.nav-btn{padding:10px 4px;border:0.5px solid #e0ddd6;border-radius:8px;background:#fff;font-size:12px;color:#888;cursor:pointer;text-align:center;transition:all .15s}
+.nav-btn.active{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.nav-btn:hover:not(.active){background:#f9f9f6;color:#1a1a1a}
+.section{display:none}.section.active{display:block}
+.card{background:#fff;border:0.5px solid #e0ddd6;border-radius:12px;padding:1.25rem;margin-bottom:1rem}
+.card-title{font-size:14px;font-weight:600;margin-bottom:1rem;color:#1a1a1a}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:#888;margin-bottom:4px;font-weight:500}
+.field input,.field select,.field textarea{width:100%;font-size:14px;padding:8px 10px;border:0.5px solid #e0ddd6;border-radius:8px;background:#fff;color:#1a1a1a;outline:none;transition:border .15s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#888}
+.field textarea{height:66px;resize:none}
+.field input[readonly]{background:#f5f5f0;color:#888;cursor:default}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toggle-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.toggle-btn{padding:10px 8px;border:0.5px solid #e0ddd6;border-radius:8px;background:#f5f5f0;font-size:13px;color:#888;cursor:pointer;text-align:center;transition:all .15s}
+.toggle-btn.active{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.btn{width:100%;padding:10px;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{opacity:.85}
+.btn:active{transform:scale(0.98)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-dark{background:#1a1a1a;color:#fff}
+.btn-green{background:#27500A;color:#fff}
+.btn-red{background:#E24B4A;color:#fff}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600}
+.badge-activa{background:#EAF3DE;color:#27500A}
+.badge-pausa{background:#FAEEDA;color:#633806}
+.badge-cerrada{background:#f0ede6;color:#888}
+.info-box{border-radius:0 8px 8px 0;padding:10px 14px;margin-bottom:12px;font-size:13px;border-left:3px solid #1a1a1a;background:#f5f5f0;color:#555}
+.info-box strong{color:#1a1a1a;font-weight:600}
+.info-green{border-left-color:#27500A;background:#EAF3DE;color:#085041}
+.info-green strong{color:#27500A}
+.info-amber{border-left-color:#854F0B;background:#FAEEDA;color:#633806}
+.promesa-box{background:#EAF3DE;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#085041;display:none}
+.promesa-box.visible{display:block}
+.promesa-box strong{color:#27500A;font-weight:600}
+.bloque{display:none}.bloque.visible{display:block}
+.sep{font-size:11px;font-weight:600;color:#aaa;letter-spacing:.06em;margin:14px 0 10px;padding-top:14px;border-top:0.5px solid #e0ddd6}
+.etapa-row{display:flex;align-items:flex-start;justify-content:space-between;padding:10px 0;border-bottom:0.5px solid #e0ddd6}
+.etapa-row:last-child{border-bottom:none}
+.etapa-info{flex:1;min-width:0}
+.etapa-job{font-size:13px;font-weight:600}
+.etapa-det{font-size:12px;color:#888;margin-top:2px}
+.empty{text-align:center;padding:2rem;color:#bbb;font-size:13px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;opacity:0;transition:all .3s;white-space:nowrap;pointer-events:none;z-index:100}
+.toast.show{opacity:1}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:1rem}
+.stat{background:#fff;border:0.5px solid #e0ddd6;border-radius:8px;padding:10px 12px}
+.stat-n{font-size:22px;font-weight:700;color:#1a1a1a}
+.stat-l{font-size:11px;color:#888;margin-top:2px}
+.pill{padding:4px 10px;border-radius:20px;font-size:12px;font-weight:500;background:#fff;color:#888;cursor:pointer;border:0.5px solid #e0ddd6;transition:all .15s}
+.pill.sel{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1rem}
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="header">
+  <div class="logo"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+  <div>
+    <div style="font-size:16px;font-weight:700">Sport Car — Control de etapas</div>
+    <div style="font-size:12px;color:#888" id="sync-label">Conectado a Google Sheets</div>
+  </div>
+  <div class="sync-dot" id="sync-dot"></div>
+</div>
+
+<div class="nav">
+  <button class="nav-btn active" onclick="showTab('alta',this)">Alta etapa</button>
+  <button class="nav-btn" onclick="showTab('pausa',this)">Pausas</button>
+  <button class="nav-btn" onclick="showTab('cierre',this)">Cierre</button>
+  <button class="nav-btn" onclick="showTab('registro',this)">Registro</button>
+</div>
+
+<div id="tab-alta" class="section active">
+<div class="card">
+  <div class="card-title">Nueva etapa</div>
+  <div class="toggle-row">
+    <button class="toggle-btn active" id="btn-nuevo" onclick="setModo('nuevo')">+ Ingreso nuevo</button>
+    <button class="toggle-btn" id="btn-existente" onclick="setModo('existente')">Agregar a Job existente</button>
+  </div>
+  <div id="bloque-nuevo" class="bloque visible">
+    <div class="info-box">JobID asignado automáticamente: <strong id="jobid-auto">1</strong></div>
+    <div class="row2">
+      <div class="field"><label>Placa</label><input type="text" id="n-placa" placeholder="Ej: P123"></div>
+      <div class="field"><label>Vehículo / descripción</label><input type="text" id="n-veh" placeholder="Ej: Corolla gris"></div>
+    </div>
+    <div class="sep">PROMESA AL CLIENTE</div>
+    <div class="row2">
+      <div class="field"><label>Días hábiles pactados (L-S)</label><input type="number" id="n-dias" placeholder="Ej: 3" min="1" step="1" oninput="calcPromesaNuevo()"></div>
+      <div class="field"><label>Fecha pactada</label><input type="text" id="n-fecha-pactada" readonly placeholder="Se calcula solo"></div>
+    </div>
+  </div>
+  <div id="bloque-existente" class="bloque">
+    <div class="field"><label>JobID existente</label><input type="number" id="e-jobid" placeholder="Ej: 5" oninput="buscarJob(this.value)"></div>
+    <div id="e-job-info" style="display:none"></div>
+  </div>
+  <div class="sep">DATOS DE LA ETAPA</div>
+  <div class="row2">
+    <div class="field"><label>Etapa</label>
+      <select id="a-etapa">
+        <option value="">— seleccionar —</option>
+        <option>Asignado</option><option>Enderezado</option><option>Mecánica</option>
+        <option>Pintura</option><option>Pulida</option><option>Carwash</option>
+      </select>
+    </div>
+    <div class="field"><label>Trabajador</label>
+      <select id="a-trab">
+        <option value="">— seleccionar —</option>
+        <option>JONATHAN GUEVARA</option><option>DAVID MARTINEZ</option><option>JOSE LUIS PEREZ</option>
+        <option>ROLANDO</option><option>JUAN CARLOS</option><option>ANTONIO MARTINEZ</option>
+        <option>JUAN CARLOS GUEVA</option><option>CESAR CHICAS</option><option>VICTOR CHICAS</option>
+        <option>JOSUE</option><option>IRVIN</option><option>LUIS CARWASH</option><option>ERICK PRESENTACION</option>
+      </select>
+    </div>
+  </div>
+  <div class="row2">
+    <div class="field"><label>Inicio</label><input type="datetime-local" id="a-inicio" oninput="calcPromesaNuevo()"></div>
+    <div class="field"><label>Horas asignadas</label><input type="number" id="a-horas" placeholder="Ej: 6" step="0.5" min="0.5" oninput="calcPromesaNuevo()"></div>
+  </div>
+  <div class="promesa-box" id="promesa-box">
+    Entrega estimada (técnico): <strong id="prev-tecnico">—</strong><br>
+    Fecha pactada (cliente): <strong id="prev-cliente">—</strong>
+  </div>
+  <button class="btn btn-dark" id="btn-alta" onclick="altaEtapa()">Registrar etapa</button>
+</div>
+</div>
+
+<div id="tab-pausa" class="section">
+  <div class="card">
+    <div class="card-title">Iniciar pausa</div>
+    <div class="row2">
+      <div class="field"><label>JobID</label><input type="number" id="p-jobid" placeholder="Ej: 5"></div>
+      <div class="field"><label>Etapa</label>
+        <select id="p-etapa"><option value="">— seleccionar —</option>
+          <option>Asignado</option><option>Enderezado</option><option>Mecánica</option>
+          <option>Pintura</option><option>Pulida</option><option>Carwash</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>Inicio pausa</label><input type="datetime-local" id="p-inicio"></div>
+    <div class="field"><label>Motivo</label>
+      <select id="p-motivo"><option value="">— seleccionar —</option>
+        <option>Sin repuestos</option><option>Prioridad otro trabajo</option>
+        <option>Incapacidad</option><option>Esperando aprobación</option>
+        <option>Falta de material</option><option>Otro</option>
+      </select>
+    </div>
+    <div class="field"><label>Notas (opcional)</label><textarea id="p-notas" placeholder="Observaciones..."></textarea></div>
+    <button class="btn btn-dark" id="btn-pausa" onclick="iniciarPausa()">Iniciar pausa</button>
+  </div>
+  <div class="card">
+    <div class="card-title">Cerrar pausa</div>
+    <div class="row2">
+      <div class="field"><label>JobID</label><input type="number" id="cp-jobid" placeholder="Ej: 5"></div>
+      <div class="field"><label>Etapa</label>
+        <select id="cp-etapa"><option value="">— seleccionar —</option>
+          <option>Asignado</option><option>Enderezado</option><option>Mecánica</option>
+          <option>Pintura</option><option>Pulida</option><option>Carwash</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>Reactivación</label><input type="datetime-local" id="cp-fin"></div>
+    <button class="btn btn-green" id="btn-cerrar-pausa" onclick="cerrarPausa()">Reactivar etapa</button>
+  </div>
+</div>
+
+<div id="tab-cierre" class="section">
+  <div class="card">
+    <div class="card-title">Cerrar etapa</div>
+    <div class="row2">
+      <div class="field"><label>JobID</label><input type="number" id="ce-jobid" placeholder="Ej: 5"></div>
+      <div class="field"><label>Etapa</label>
+        <select id="ce-etapa"><option value="">— seleccionar —</option>
+          <option>Asignado</option><option>Enderezado</option><option>Mecánica</option>
+          <option>Pintura</option><option>Pulida</option><option>Carwash</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>Entrega real</label><input type="datetime-local" id="ce-fin"></div>
+    <button class="btn btn-red" id="btn-cerrar-etapa" onclick="cerrarEtapa()">Cerrar etapa</button>
+  </div>
+</div>
+
+<div id="tab-registro" class="section">
+  <div class="stats-grid">
+    <div class="stat"><div class="stat-n" id="s-jobs">0</div><div class="stat-l">Ingresos</div></div>
+    <div class="stat"><div class="stat-n" id="s-activas">0</div><div class="stat-l">Etapas activas</div></div>
+    <div class="stat"><div class="stat-n" id="s-pausas">0</div><div class="stat-l">En pausa</div></div>
+  </div>
+  <div class="pills">
+    <span class="pill sel" onclick="filtrar(this,'')">Todos</span>
+    <span class="pill" onclick="filtrar(this,'Enderezado')">Enderezado</span>
+    <span class="pill" onclick="filtrar(this,'Mecánica')">Mecánica</span>
+    <span class="pill" onclick="filtrar(this,'Pintura')">Pintura</span>
+    <span class="pill" onclick="filtrar(this,'Pulida')">Pulida</span>
+    <span class="pill" onclick="filtrar(this,'Carwash')">Carwash</span>
+  </div>
+  <div id="lista-jobs"></div>
+  <div style="margin-top:1rem">
+    <div style="font-size:11px;color:#aaa;margin-bottom:8px;font-weight:600">PAUSAS</div>
+    <div class="card" style="padding:0.75rem 1.25rem"><div id="lista-pausas"><div class="empty">Sin pausas aún</div></div></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+</div>
+
+<script>
+const API = "https://script.google.com/macros/s/AKfycbxw0PxZrZG2jPiT2EWCldlCJfcjjqcLEJ676Ahap3tjJD9oTh1N_d0qvq2oSTgJUgOz/exec";
+let jobs=[], etapas=[], pausas=[], modo='nuevo', filtroActivo='';
+
+function now(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;}
+document.getElementById('a-inicio').value=now();
+document.getElementById('p-inicio').value=now();
+document.getElementById('cp-fin').value=now();
+document.getElementById('ce-fin').value=now();
+
+function nextJobID(){return jobs.length?Math.max(...jobs.map(j=>j.jobid))+1:1;}
+function actualizarJobBadge(){document.getElementById('jobid-auto').textContent=nextJobID();}
+actualizarJobBadge();
+
+function setSyncing(state){
+  const dot=document.getElementById('sync-dot');
+  const label=document.getElementById('sync-label');
+  if(state==='syncing'){dot.className='sync-dot syncing';label.textContent='Guardando...';}
+  else if(state==='ok'){dot.className='sync-dot';label.textContent='Guardado en Google Sheets ✓';setTimeout(()=>{label.textContent='Conectado a Google Sheets';dot.className='sync-dot';},3000);}
+  else{dot.className='sync-dot error';label.textContent='Error — verifica conexión';}
+}
+
+async function enviar(data){
+  setSyncing('syncing');
+  try{
+    await fetch(API,{method:'POST',mode:'no-cors',body:JSON.stringify(data),headers:{'Content-Type':'text/plain'}});
+    setSyncing('ok');
+    return true;
+  }catch(err){
+    setSyncing('error');
+    return false;
+  }
+}
+
+function setLoading(btnId,loading,label){
+  const btn=document.getElementById(btnId);
+  if(loading){btn.disabled=true;btn.innerHTML='<div class="spinner"></div> Guardando...';}
+  else{btn.disabled=false;btn.textContent=label;}
+}
+
+function toast(msg,ok=true){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.style.background=ok?'#1a1a1a':'#E24B4A';
+  t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+function showTab(tab,btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  btn.classList.add('active');
+  if(tab==='registro')renderListas();
+  if(tab==='alta'){actualizarJobBadge();resetAlta();}
+}
+
+function setModo(m){
+  modo=m;
+  document.getElementById('btn-nuevo').classList.toggle('active',m==='nuevo');
+  document.getElementById('btn-existente').classList.toggle('active',m==='existente');
+  document.getElementById('bloque-nuevo').classList.toggle('visible',m==='nuevo');
+  document.getElementById('bloque-existente').classList.toggle('visible',m==='existente');
+  document.getElementById('promesa-box').classList.remove('visible');
+  if(m==='nuevo')actualizarJobBadge();
+}
+
+function buscarJob(val){
+  const info=document.getElementById('e-job-info');
+  const jid=parseInt(val);
+  if(!jid){info.style.display='none';return;}
+  const job=jobs.find(j=>j.jobid===jid);
+  if(!job){
+    info.innerHTML=`<div class="info-box info-amber">No existe Job <strong>${jid}</strong>. Usa "Ingreso nuevo".</div>`;
+    info.style.display='block';return;
+  }
+  const etapasActivas=etapas.filter(e=>e.jobid===jid&&e.estado!=='CERRADA');
+  const badges=etapasActivas.length?etapasActivas.map(e=>`<span class="badge badge-${e.estado==='ACTIVA'?'activa':'pausa'}" style="margin-right:4px">${e.etapa}</span>`).join(''):'ninguna activa';
+  info.innerHTML=`<div class="info-box info-green"><strong>Job ${job.jobid}</strong> · ${job.placa} · ${job.descripcion}<br>
+    <span style="font-size:12px;margin-top:4px;display:block">Promesa: <strong>${fmtFecha(new Date(job.fechaPactada))}</strong></span>
+    <span style="font-size:12px;display:block;margin-top:4px">Etapas activas: ${badges}</span></div>`;
+  info.style.display='block';
+  document.getElementById('prev-cliente').textContent=fmtFecha(new Date(job.fechaPactada));
+  document.getElementById('promesa-box').classList.add('visible');
+}
+
+function calcPromesaNuevo(){
+  const inicio=document.getElementById('a-inicio').value;
+  const horas=parseFloat(document.getElementById('a-horas').value);
+  const dias=parseInt(document.getElementById('n-dias').value);
+  const box=document.getElementById('promesa-box');
+  if(inicio&&!isNaN(horas)&&horas>0){
+    document.getElementById('prev-tecnico').textContent=fmtDT(calcEntregaEstimada(new Date(inicio),horas).toISOString());
+    if(!isNaN(dias)&&dias>0){
+      const fp=calcFechaPactada(new Date(inicio),dias);
+      document.getElementById('n-fecha-pactada').value=fmtFecha(fp);
+      document.getElementById('prev-cliente').textContent=fmtFecha(fp);
+    }
+    box.classList.add('visible');
+  } else box.classList.remove('visible');
+}
+
+async function altaEtapa(){
+  const etapa=document.getElementById('a-etapa').value;
+  const trab=document.getElementById('a-trab').value;
+  const inicio=document.getElementById('a-inicio').value;
+  const horas=parseFloat(document.getElementById('a-horas').value);
+  if(!etapa||!trab||!inicio||isNaN(horas)){toast('Completá todos los campos',false);return;}
+  let jobid,job;
+  if(modo==='nuevo'){
+    const placa=document.getElementById('n-placa').value.trim();
+    const veh=document.getElementById('n-veh').value.trim();
+    const dias=parseInt(document.getElementById('n-dias').value);
+    if(!placa||!veh){toast('Ingresá placa y descripción',false);return;}
+    if(isNaN(dias)||dias<1){toast('Ingresá días hábiles pactados',false);return;}
+    jobid=nextJobID();
+    const fp=calcFechaPactada(new Date(inicio),dias);
+    job={jobid,placa:placa.toUpperCase(),descripcion:veh,diasPactados:dias,fechaPactada:fp.toISOString(),fechaIngreso:inicio};
+    jobs.push(job);
+    setLoading('btn-alta',true,'Registrar etapa');
+    await enviar({type:'job',...job});
+  } else {
+    jobid=parseInt(document.getElementById('e-jobid').value);
+    job=jobs.find(j=>j.jobid===jobid);
+    if(!job){toast('JobID no encontrado',false);return;}
+    const yaExiste=etapas.find(e=>e.jobid===jobid&&e.etapa===etapa&&e.estado!=='CERRADA');
+    if(yaExiste){toast(`Job ${jobid} ya tiene ${etapa} activa`,false);return;}
+  }
+  const entregaEst=calcEntregaEstimada(new Date(inicio),horas);
+  const etapaID=`${jobid}-${etapa.toUpperCase()}-${inicio.replace(/[-:T]/g,'').slice(0,14)}`;
+  const nuevaEtapa={jobid,placa:job.placa,etapa,trab,inicio,horas,entregaEst:entregaEst.toISOString(),etapaID,estado:'ACTIVA',entregaReal:null};
+  etapas.push(nuevaEtapa);
+  setLoading('btn-alta',true,'Registrar etapa');
+  await enviar({type:'etapa',...nuevaEtapa});
+  setLoading('btn-alta',false,'Registrar etapa');
+  toast(`Job ${jobid} — ${etapa} guardada ✓`);
+  resetAlta();actualizarJobBadge();
+}
+
+async function iniciarPausa(){
+  const jobid=parseInt(document.getElementById('p-jobid').value);
+  const etapa=document.getElementById('p-etapa').value;
+  const inicio=document.getElementById('p-inicio').value;
+  const motivo=document.getElementById('p-motivo').value;
+  const notas=document.getElementById('p-notas').value;
+  if(!jobid||!etapa||!inicio){toast('Completá JobID, etapa e inicio',false);return;}
+  const etapaReg=etapas.find(e=>e.jobid===jobid&&e.etapa===etapa&&e.estado==='ACTIVA');
+  if(!etapaReg){toast(`No hay ${etapa} activa en Job ${jobid}`,false);return;}
+  etapaReg.estado='EN PAUSA';
+  pausas.push({jobid,etapa,inicio,fin:null,motivo,notas,estado:'ABIERTA'});
+  setLoading('btn-pausa',true,'Iniciar pausa');
+  await enviar({type:'pausa',jobid,etapa,inicio,motivo,notas});
+  setLoading('btn-pausa',false,'Iniciar pausa');
+  toast('Pausa guardada ✓');
+  document.getElementById('p-jobid').value='';
+  document.getElementById('p-etapa').value='';
+  document.getElementById('p-motivo').value='';
+  document.getElementById('p-notas').value='';
+  document.getElementById('p-inicio').value=now();
+}
+
+async function cerrarPausa(){
+  const jobid=parseInt(document.getElementById('cp-jobid').value);
+  const etapa=document.getElementById('cp-etapa').value;
+  const fin=document.getElementById('cp-fin').value;
+  if(!jobid||!etapa||!fin){toast('Completá todos los campos',false);return;}
+  const pausa=[...pausas].reverse().find(p=>p.jobid===jobid&&p.etapa===etapa&&!p.fin);
+  if(!pausa){toast('No hay pausa abierta para ese Job/Etapa',false);return;}
+  pausa.fin=fin;pausa.estado='CERRADA';
+  pausa.horasPausa=parseFloat(((new Date(fin)-new Date(pausa.inicio))/3600000).toFixed(2));
+  const etapaReg=etapas.find(e=>e.jobid===jobid&&e.etapa===etapa&&e.estado==='EN PAUSA');
+  if(etapaReg)etapaReg.estado='ACTIVA';
+  setLoading('btn-cerrar-pausa',true,'Reactivar etapa');
+  await enviar({type:'cerrarPausa',jobid,etapa,fin,horasPausa:pausa.horasPausa});
+  setLoading('btn-cerrar-pausa',false,'Reactivar etapa');
+  toast('Pausa cerrada ✓');
+  document.getElementById('cp-jobid').value='';
+  document.getElementById('cp-etapa').value='';
+  document.getElementById('cp-fin').value=now();
+}
+
+async function cerrarEtapa(){
+  const jobid=parseInt(document.getElementById('ce-jobid').value);
+  const etapa=document.getElementById('ce-etapa').value;
+  const fin=document.getElementById('ce-fin').value;
+  if(!jobid||!etapa||!fin){toast('Completá todos los campos',false);return;}
+  const etapaReg=[...etapas].reverse().find(e=>e.jobid===jobid&&e.etapa===etapa&&e.estado!=='CERRADA');
+  if(!etapaReg){toast('No encontré esa etapa activa',false);return;}
+  const horasPausa=pausas.filter(p=>p.jobid===jobid&&p.etapa===etapa&&p.fin).reduce((s,p)=>s+(p.horasPausa||0),0);
+  etapaReg.entregaReal=fin;
+  etapaReg.horasPausa=parseFloat(horasPausa.toFixed(2));
+  etapaReg.horasProductivas=parseFloat(((new Date(fin)-new Date(etapaReg.inicio))/3600000-horasPausa).toFixed(2));
+  etapaReg.estado='CERRADA';
+  setLoading('btn-cerrar-etapa',true,'Cerrar etapa');
+  await enviar({type:'cerrarEtapa',jobid,etapa,entregaReal:fin,horasPausa:etapaReg.horasPausa,horasProductivas:etapaReg.horasProductivas});
+  setLoading('btn-cerrar-etapa',false,'Cerrar etapa');
+  toast('Etapa cerrada ✓');
+  document.getElementById('ce-jobid').value='';
+  document.getElementById('ce-etapa').value='';
+  document.getElementById('ce-fin').value=now();
+}
+
+function calcEntregaEstimada(inicio,horas){
+  let t=new Date(inicio),acum=0,min=horas*60;
+  const max=new Date(inicio);max.setDate(max.getDate()+60);
+  while(acum<min&&t<max){if(esMinutoProductivo(t))acum++;t=new Date(t.getTime()+60000);}
+  return t;
+}
+function esMinutoProductivo(d){
+  const dow=d.getDay(),mins=d.getHours()*60+d.getMinutes();
+  if(dow===0)return false;
+  if(dow===6)return mins>=480&&mins<720&&!(mins>=600&&mins<615);
+  if(mins<480||mins>=1020)return false;
+  if(mins>=600&&mins<615||mins>=720&&mins<780||mins>=900&&mins<915)return false;
+  return true;
+}
+function calcFechaPactada(desde,dias){
+  let d=new Date(desde);d.setHours(8,0,0,0);
+  let acum=0;
+  while(acum<dias){d.setDate(d.getDate()+1);if(d.getDay()>=1&&d.getDay()<=6)acum++;}
+  return d;
+}
+function fmtFecha(d){if(!d||isNaN(d))return '—';const ds=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];return `${ds[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;}
+function fmtDT(s){if(!s)return '—';const d=new Date(s);return `${d.getDate()}/${d.getMonth()+1} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
+function estadoBadge(e){const m={'ACTIVA':'badge-activa','EN PAUSA':'badge-pausa','CERRADA':'badge-cerrada'};return `<span class="badge ${m[e]||'badge-cerrada'}">${e}</span>`;}
+
+function resetAlta(){
+  ['n-placa','n-veh','n-dias','n-fecha-pactada','a-horas'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('a-etapa').value='';
+  document.getElementById('a-trab').value='';
+  document.getElementById('a-inicio').value=now();
+  const ej=document.getElementById('e-jobid');if(ej)ej.value='';
+  document.getElementById('e-job-info').style.display='none';
+  document.getElementById('promesa-box').classList.remove('visible');
+}
+
+function filtrar(el,val){
+  filtroActivo=val;
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('sel'));
+  el.classList.add('sel');renderListas();
+}
+
+function renderListas(){
+  document.getElementById('s-jobs').textContent=jobs.length;
+  document.getElementById('s-activas').textContent=etapas.filter(e=>e.estado==='ACTIVA').length;
+  document.getElementById('s-pausas').textContent=etapas.filter(e=>e.estado==='EN PAUSA').length;
+  const jobsFiltrados=filtroActivo?jobs.filter(j=>etapas.some(e=>e.jobid===j.jobid&&e.etapa===filtroActivo)):[...jobs];
+  const cont=document.getElementById('lista-jobs');
+  if(!jobsFiltrados.length){cont.innerHTML='<div class="card"><div class="empty">Sin registros aún</div></div>';return;}
+  cont.innerHTML=[...jobsFiltrados].reverse().map(job=>{
+    const etapasJob=filtroActivo?etapas.filter(e=>e.jobid===job.jobid&&e.etapa===filtroActivo):etapas.filter(e=>e.jobid===job.jobid);
+    const filas=etapasJob.map(e=>`
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:0.5px solid #e0ddd6">
+        <span style="font-size:12px;color:#888">${e.etapa} · ${e.trab}</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:11px;color:#bbb">Est: ${fmtDT(e.entregaEst)}</span>
+          ${estadoBadge(e.estado)}
+        </div>
+      </div>`).join('');
+    return `<div class="card" style="margin-bottom:8px;padding:1rem">
+      <div style="margin-bottom:8px">
+        <div style="font-size:14px;font-weight:700">Job ${job.jobid} · <span style="font-weight:400">${job.placa}</span> · <span style="font-weight:400;color:#888">${job.descripcion}</span></div>
+        <div style="font-size:12px;color:#888;margin-top:2px">Promesa: <strong style="color:#1a1a1a">${fmtFecha(new Date(job.fechaPactada))}</strong> · ${job.diasPactados} días hábiles</div>
+      </div>${filas}</div>`;
+  }).join('');
+  const listaP=document.getElementById('lista-pausas');
+  listaP.innerHTML=pausas.length?[...pausas].reverse().map(p=>`
+    <div class="etapa-row">
+      <div class="etapa-info">
+        <div class="etapa-job">Job ${p.jobid} — ${p.etapa}</div>
+        <div class="etapa-det">${p.motivo||'Sin motivo'} · ${fmtDT(p.inicio)} → ${fmtDT(p.fin)}</div>
+      </div>
+      <div style="margin-left:8px;flex-shrink:0"><span class="badge ${p.fin?'badge-cerrada':'badge-pausa'}">${p.fin?'CERRADA':'ABIERTA'}</span></div>
+    </div>`).join(''):'<div class="empty">Sin pausas aún</div>';
+}
+</script>
+</body>
+</html>
